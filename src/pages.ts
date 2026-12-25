@@ -1,0 +1,122 @@
+import { list, object, oneOf, optional, text } from "./check.ts";
+import { type Html, html } from "./html.ts";
+import { type Page, badge } from "./layout.ts";
+
+const LEVELS = ["urgent", "notice", "quiet", "could not check"] as const;
+
+interface Change {
+  kind: string;
+  level: (typeof LEVELS)[number];
+  before: string[];
+  after: string[];
+  reason: string;
+}
+
+interface Result {
+  domain: string;
+  checkedAt: string;
+  firstVisit: boolean;
+  changes: Change[];
+}
+
+/** Reads the output of "domainwarden check --json". */
+export function read(json: unknown): Result[] {
+  return list(json, "the results").map((item) => {
+    const from = object(item, "a result");
+    const domain = text(from, "domain");
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Error("domain is not a domain name");
+    const checkedAt = new Date(text(from, "checked_at"));
+    if (Number.isNaN(checkedAt.getTime())) throw new Error("checked_at is not a time");
+    return {
+      domain,
+      checkedAt: checkedAt.toISOString().slice(0, 16).replace("T", " ") + " UTC",
+      firstVisit: from.first_visit === true,
+      changes: list(from.changes ?? [], "changes").map((c) => {
+        const change = object(c, "a change");
+        return {
+          kind: text(change, "kind"),
+          level: oneOf(change, "level", LEVELS),
+          before: list(change.old ?? [], "old").map(String),
+          after: list(change.new ?? [], "new").map(String),
+          reason: optional(change, "reason"),
+        };
+      }),
+    };
+  });
+}
+
+export function pages(results: Result[]): Page[] {
+  return [
+    { path: "index.html", title: "Did a Stellar website change?", body: index(results) },
+    { path: "method.html", title: "What the results mean", body: method() },
+    ...results.map((r) => ({ path: `project/${r.domain}.html`, title: r.domain, body: project(r) })),
+  ];
+}
+
+/** One line for the list. The most important thing wins. */
+function summary(r: Result): Html {
+  if (r.changes.some((c) => c.level === "urgent")) return badge("look", "Being checked with the project");
+  if (r.changes.some((c) => c.level === "could not check")) return badge("unsure", "Could not check everything");
+  if (r.firstVisit) return badge("unsure", "First visit, nothing to compare with");
+  if (r.changes.length > 0) return badge("look", "Something changed");
+  return badge("good", "No change since the last visit");
+}
+
+function index(results: Result[]): Html {
+  return html`<p>If somebody takes over the web address of a project, its website can look the same and send your money elsewhere. We write down what each address looks like and show when it changes.</p>
+<h2>Projects</h2>
+<ul class="cards">
+${results.map((r) => html`<li>
+<h3><a href="project/${r.domain}.html">${r.domain}</a></h3>
+<p>${summary(r)}</p>
+<p class="soft">Checked ${r.checkedAt}</p>
+</li>
+`)}</ul>`;
+}
+
+function project(r: Result): Html {
+  const failed = r.changes.filter((c) => c.level === "could not check");
+  const urgent = r.changes.filter((c) => c.level === "urgent");
+  const others = r.changes.filter((c) => c.level === "notice" || c.level === "quiet");
+  return html`<p class="answer">${summary(r)}</p>
+<p class="soft">This address was read at ${r.checkedAt}.</p>
+${urgent.length > 0 && html`<h2>Being checked with the project</h2>
+<p>We saw something that the project should explain first. It may be planned work. We publish the details when the project has answered. Until then, you may want to wait before you sign anything on ${r.domain}.</p>
+`}${failed.length > 0 && html`<h2>Could not check</h2>
+<p>We could not read these. That is not a change, but it is not good news either.</p>
+<ul>
+${failed.map((c) => html`<li><strong>${c.kind}</strong>: ${c.reason}</li>
+`)}</ul>
+`}<h2>Changes since the last visit</h2>
+${
+    others.length === 0
+      ? html`<p>${r.firstVisit ? "This was the first visit, so there is nothing to compare with." : urgent.length + failed.length > 0 ? "No other changes." : "None."}</p>`
+      : html`<ul class="cards">
+${others.map((c) => html`<li>
+<h3>${c.kind}</h3>
+<dl>
+<dt>Before</dt><dd>${values(c.before)}</dd>
+<dt>Now</dt><dd>${values(c.after)}</dd>
+<dt>Why it matters</dt><dd>${c.reason}</dd>
+</dl>
+</li>
+`)}</ul>`
+  }`;
+}
+
+function values(all: string[]): Html {
+  if (all.length === 0) return html`nothing`;
+  return html`${all.map((v, i) => html`${i > 0 && html`<br>`}<code>${v}</code>`)}`;
+}
+
+function method(): Html {
+  return html`<p>We read three things: the name servers, the addresses of the computers behind the site, and the file <code>stellar.toml</code>, which says which accounts belong to the project.</p>
+<h2>${badge("good", "No change since the last visit")}</h2>
+<p>Everything we read is the same as before. We cannot see an attack that began before our first visit, or one that changes only the page itself.</p>
+<h2>${badge("look", "Something changed")}</h2>
+<p>Projects change their hosting all the time. Read what changed and, if it matters to you, ask the project through a channel you already know.</p>
+<h2>${badge("look", "Being checked with the project")}</h2>
+<p>Something serious changed, such as the name servers. We contact the project before we publish details, because a false alarm can do real harm.</p>
+<h2>${badge("unsure", "Could not check everything")}</h2>
+<p>The site or a server did not answer, so we do not know.</p>`;
+}
