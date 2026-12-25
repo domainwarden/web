@@ -2,22 +2,46 @@
 
 **A public history of changes to the web addresses of Stellar projects.**
 
-![Status](https://img.shields.io/badge/status-planned-lightgrey.svg) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+![Status](https://img.shields.io/badge/status-early%20version-yellow.svg) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-> **Status:** planned. There is no code or data here yet. Work starts when the main tool can save snapshots and list changes. The main project is [domainwarden/domainwarden](https://github.com/domainwarden/domainwarden).
+> **Status:** the pages work with saved results. The site is not published anywhere yet. The main project is [domainwarden/domainwarden](https://github.com/domainwarden/domainwarden).
 
 ## Why this exists
 
 When a site behaves strangely, people ask the same question: did something change? [domainwarden](https://github.com/domainwarden/domainwarden) will keep that history, and this site will let anyone read it.
 
-## What we are building
+## Try it
+
+You need [Node.js](https://nodejs.org) 22.18 or newer. There is nothing to install.
+
+```bash
+git clone https://github.com/domainwarden/web domainwarden-web
+cd domainwarden-web
+npm run build
+```
+
+Open `dist/index.html` in a browser. The results are invented, and every page says so.
+
+### With real results
+
+You also need [Go](https://go.dev/dl/) 1.25 or newer. Start in the folder above this one:
+
+```bash
+git clone https://github.com/domainwarden/domainwarden
+(cd domainwarden && go run ./cmd/domainwarden check --json stellar.org) > results.json
+cd domainwarden-web
+npm run build -- --results ../results.json --checked-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+## The pages
 
 | Page | What it shows |
 |---|---|
 | Projects | Watched addresses and when each was last checked |
 | Project | Current records and a dated list of changes |
-| Change | Old value, new value, time, and the project's explanation if it gave one |
-| Join | How a project can add its address and a contact |
+| What the results mean | Each result, and what we cannot see |
+| Explanation (planned) | What the project says about a change |
+| Join (planned) | How a project can add its address and a contact |
 
 ## How it fits together
 
@@ -35,33 +59,39 @@ flowchart LR
 - **Serious changes are held back until the project has been contacted.** A public false alarm can cause real harm. Changes that wait are never hidden for good; the page later shows when they were seen.
 - **The project can explain a change.** "We moved to a new host" beside a change saves everybody time.
 - **"Could not check" is shown.** An empty page must not look like good news.
+- **Serious changes appear without details.** The page says that something is being checked with the project, and no more.
+- **No framework.** A visitor gets plain pages, and a contributor can read the whole program in an hour. Development uses TypeScript and nothing else.
+- **Unknown values stop the build.** If the main tool changes its output, we keep the old page and do not publish a wrong one.
 
-## First version
+## What works and what does not
 
-It is finished when all of these are true:
+| Works | Not yet |
+|---|---|
+| Project list, project pages and an explanation of the results | A published site |
+| Pages that work without JavaScript, with a keyboard, on a phone, and in light and dark | A test with a real screen reader |
+| A warning when the results are more than a few days old | An automatic accessibility check |
+| Text from results is always escaped, and no script from another site can run | More languages |
 
-- [ ] A project page is built from saved snapshots.
-- [ ] Changes appear newest first, with the old and new values.
-- [ ] "Could not check" looks different from "no change".
-- [ ] Each page shows when it was last checked.
-- [ ] It works on a phone, with a keyboard and with a screen reader.
-
-Planned layout:
+## Project structure
 
 ```text
-src/pages/        projects, project, change, join
-src/components/   change list, record table, last checked
-sample/           saved snapshots
+src/pages.ts     what each page says; most work happens here
+src/site.ts      name, menu and links
+src/layout.ts    the frame around every page
+src/html.ts      builds HTML and escapes every value
+src/check.ts     checks the results of the main tool
+src/build.ts     writes the files
+public/          styles and one small script
+sample/          invented results, the same as the main tool's own sample
+test/            rules for every page, and rules for what this site may say
 ```
-
-The planned language is TypeScript. The framework will be chosen in the first design issue.
 
 ## Roadmap
 
 | Stage | Work |
 |---|---|
-| 1 | Project page from saved snapshots |
-| 2 | Project list and join page |
+| 1 (done) | Project list and project pages, from saved results |
+| 2 | A dated history for each project |
 | 3 | Explanations from projects |
 | 4 | RSS feed for each project |
 
