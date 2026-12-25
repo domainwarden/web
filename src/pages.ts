@@ -58,7 +58,8 @@ function summary(r: Result): Html {
   if (r.changes.some((c) => c.level === "urgent")) return badge("look", "Being checked with the project");
   if (r.changes.some((c) => c.level === "could not check")) return badge("unsure", "Could not check everything");
   if (r.firstVisit) return badge("unsure", "First visit, nothing to compare with");
-  if (r.changes.length > 0) return badge("look", "Something changed");
+  if (r.changes.some((c) => c.level === "notice")) return badge("look", "Something changed");
+  if (r.changes.length > 0) return badge("good", "Only a small, everyday change");
   return badge("good", "No change since the last visit");
 }
 
@@ -113,6 +114,8 @@ function method(): Html {
   return html`<p>We read three things: the name servers, the addresses of the computers behind the site, and the file <code>stellar.toml</code>, which says which accounts belong to the project.</p>
 <h2>${badge("good", "No change since the last visit")}</h2>
 <p>Everything we read is the same as before. We cannot see an attack that began before our first visit, or one that changes only the page itself.</p>
+<h2>${badge("good", "Only a small, everyday change")}</h2>
+<p>Large hosts answer with different addresses from the same block every few minutes. We show it, but it needs no attention.</p>
 <h2>${badge("look", "Something changed")}</h2>
 <p>Projects change their hosting all the time. Read what changed and, if it matters to you, ask the project through a channel you already know.</p>
 <h2>${badge("look", "Being checked with the project")}</h2>
