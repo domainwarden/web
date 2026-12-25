@@ -23,6 +23,13 @@ test("could not check, first visit and no change look different", () => {
   assert.doesNotMatch(site([failed]).get("index.html")!, /No change/);
 });
 
+test("a quiet change does not look like an alarm", () => {
+  const quiet = { ...notice, level: "quiet" };
+  assert.match(site([quiet]).get("index.html")!, /Only a small, everyday change/);
+  assert.match(site([quiet, notice]).get("index.html")!, /Something changed/);
+  assert.match(site([quiet]).get("project/example.org.html")!, /192\.0\.2\.2/);
+});
+
 test("no page says that a site was hacked or is safe", () => {
   for (const page of site([urgent, notice, failed]).values()) assert.doesNotMatch(page, /hacked|hijacked|is safe/i);
 });
