@@ -1,0 +1,67 @@
+name: Publish
+
+# Runs the main tool, builds the site with its results and publishes it. If a
+# step fails, the site that is online stays as it is, and its pages say how old
+# they are.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "47 */6 * * *" # every six hours
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      # Earlier readings are kept in the cache and not in a public branch, because
+      # they would show the details of a serious change before the project has
+      # been asked. If the cache is lost, the next run is a first visit again.
+      - uses: actions/cache@v4
+        with:
+          path: ~/history
+          key: history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: history-
+      - name: Run the main tool
+        run: |
+          git clone --depth 1 https://github.com/domainwarden/domainwarden "$RUNNER_TEMP/domainwarden"
+          date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/time"
+          # 1 and 2 are findings such as "changed" or "unknown". They belong on
+          # the site and are not failures. An empty result is one.
+          code=0
+          (cd "$RUNNER_TEMP/domainwarden" && go run ./cmd/domainwarden check --json --dir ~/history --list domains.txt) > "$RUNNER_TEMP/results.json" || code=$?
+          test "$code" -le 2
+          jq -e 'length > 0' "$RUNNER_TEMP/results.json" > /dev/null
+      - run: npm run build -- --results "$RUNNER_TEMP/results.json" --checked-at "$(cat "$RUNNER_TEMP/time")"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: site
+        uses: actions/deploy-pages@v4
+      - name: Tell the maintainers about a serious change
+        run: |
+          # This log is public, so it says only that somebody has to look.
+          if jq -e 'any(.[]; any((.changes // [])[]; .level == "urgent"))' "$RUNNER_TEMP/results.json" > /dev/null; then
+            echo "A serious change was found. Run domainwarden yourself and contact the project first."
+            exit 1
+          fi
