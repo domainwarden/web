@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { render } from "../src/build.ts";
+
+const context = { checkedAt: new Date("2026-12-24T08:00:00Z"), sample: false };
+const site = (changes: object[], more = {}) =>
+  render(JSON.stringify([{ domain: "example.org", checked_at: "2026-12-24T07:00:00Z", first_visit: false, changes, ...more }]), context);
+const urgent = { kind: "name servers", level: "urgent", old: ["old.example"], new: ["new.example"], reason: "secret reason" };
+const notice = { kind: "addresses", level: "notice", old: ["192.0.2.1"], new: ["192.0.2.2"], reason: "why" };
+const failed = { kind: "stellar.toml", level: "could not check", old: null, new: null, reason: "the site answered 503" };
+
+test("a serious change is announced without details", () => {
+  const pages = site([urgent, notice]);
+  assert.match(pages.get("project/example.org.html")!, /Being checked with the project/);
+  assert.match(pages.get("project/example.org.html")!, /192\.0\.2\.2/);
+  for (const page of pages.values()) assert.doesNotMatch(page, /old\.example|new\.example|secret reason/);
+});
+
+test("could not check, first visit and no change look different", () => {
+  assert.match(site([failed]).get("index.html")!, /Could not check everything/);
+  assert.match(site([], { first_visit: true }).get("index.html")!, /First visit/);
+  assert.match(site([]).get("index.html")!, /No change since the last visit/);
+  assert.doesNotMatch(site([failed]).get("index.html")!, /No change/);
+});
+
+test("no page says that a site was hacked or is safe", () => {
+  for (const page of site([urgent, notice, failed]).values()) assert.doesNotMatch(page, /hacked|hijacked|is safe/i);
+});
+
+test("a domain cannot choose where its page is written", () => {
+  assert.throws(() => site([], { domain: "../../etc" }), /not a domain name/);
+});
