@@ -5,8 +5,33 @@ import { site } from "./site.ts";
 
 const LEVELS = ["urgent", "notice", "quiet", "could not check"] as const;
 
+const CHANGE_KINDS = [
+  "address changed",
+  "nameservers changed",
+  "mail changed",
+  "security record changed",
+  "other record changed",
+  "checking failed",
+] as const;
+type ChangeKind = (typeof CHANGE_KINDS)[number];
+
+const CHANGE_EXPLANATIONS: Record<ChangeKind, string> = {
+  "address changed":
+    "The project now points to a different server address. This can be a normal move to a new host, or it can mean someone else controls where visitors go.",
+  "nameservers changed":
+    "A different company or account now answers questions about this address. Whoever controls those answers can send visitors anywhere, so this is worth checking with the project.",
+  "mail changed":
+    "Email for this address is now delivered somewhere else. That can be a new email provider, or it can let someone else read or send the project's mail.",
+  "security record changed":
+    "A record that helps prove the address is genuine has changed. This is often routine when certificates are renewed, but a wrong record can make the real site look unsafe.",
+  "other record changed":
+    "A less common setting for this address changed. It is usually harmless, but it is recorded here so nothing changes quietly.",
+  "checking failed":
+    "We could not check this address this time. That does not mean anything changed; we will try again.",
+};
+
 interface Change {
-  kind: string;
+  kind: ChangeKind;
   level: (typeof LEVELS)[number];
   before: string[];
   after: string[];
@@ -35,7 +60,7 @@ export function read(json: unknown): Result[] {
       changes: list(from.changes ?? [], "changes").map((c) => {
         const change = object(c, "a change");
         return {
-          kind: text(change, "kind"),
+          kind: oneOf(change, "kind", CHANGE_KINDS),
           level: oneOf(change, "level", LEVELS),
           before: list(change.old ?? [], "old").map(String),
           after: list(change.new ?? [], "new").map(String),
@@ -100,7 +125,8 @@ ${others.map((c) => html`<li>
 <dl>
 <dt>Before</dt><dd>${values(c.before)}</dd>
 <dt>Now</dt><dd>${values(c.after)}</dd>
-<dt>Why it matters</dt><dd>${c.reason}</dd>
+<dt>What this means</dt><dd>${CHANGE_EXPLANATIONS[c.kind]}</dd>
+      <dt>Why it matters</dt><dd>${c.reason}</dd>
 </dl>
 </li>
 `)}</ul>`
