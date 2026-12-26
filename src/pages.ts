@@ -5,29 +5,17 @@ import { site } from "./site.ts";
 
 const LEVELS = ["urgent", "notice", "quiet", "could not check"] as const;
 
-const CHANGE_KINDS = [
-  "address changed",
-  "nameservers changed",
-  "mail changed",
-  "security record changed",
-  "other record changed",
-  "checking failed",
-] as const;
-type ChangeKind = (typeof CHANGE_KINDS)[number];
+export const CHANGE_KINDS = ["name servers", "addresses", "stellar.toml"] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
-const CHANGE_EXPLANATIONS: Record<ChangeKind, string> = {
-  "address changed":
-    "The project now points to a different server address. This can be a normal move to a new host, or it can mean someone else controls where visitors go.",
-  "nameservers changed":
-    "A different company or account now answers questions about this address. Whoever controls those answers can send visitors anywhere, so this is worth checking with the project.",
-  "mail changed":
-    "Email for this address is now delivered somewhere else. That can be a new email provider, or it can let someone else read or send the project's mail.",
-  "security record changed":
-    "A record that helps prove the address is genuine has changed. This is often routine when certificates are renewed, but a wrong record can make the real site look unsafe.",
-  "other record changed":
-    "A less common setting for this address changed. It is usually harmless, but it is recorded here so nothing changes quietly.",
-  "checking failed":
-    "We could not check this address this time. That does not mean anything changed; we will try again.",
+/** Plain-language explanation for each kind of change: what it is, a harmless reason, and a risky reason. */
+export const CHANGE_EXPLANATIONS: Record<ChangeKind, string> = {
+  "name servers":
+    "Name servers tell the internet where this project's website lives. They change when a project moves its DNS to a new provider, or if someone takes over the DNS account.",
+  addresses:
+    "Addresses are the computers the website actually runs on. They change when a project moves to a new host or adds backup servers, or if the site is redirected to a different server.",
+  "stellar.toml":
+    "stellar.toml lists the project's public Stellar details, such as its signing keys and accounts. It changes when a project updates those details, or if someone edits it to impersonate the project.",
 };
 
 interface Change {
