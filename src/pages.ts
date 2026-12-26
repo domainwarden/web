@@ -1,23 +1,12 @@
 import { list, object, oneOf, optional, text } from "./check.ts";
 import { type Html, html } from "./html.ts";
 import { type Page, badge } from "./layout.ts";
+import { site } from "./site.ts";
 
 const LEVELS = ["urgent", "notice", "quiet", "could not check"] as const;
-export const CHANGE_KINDS = ["name servers", "addresses", "stellar.toml"] as const;
-export type ChangeKind = (typeof CHANGE_KINDS)[number];
-
-/** Plain-language explanation for each kind of change: what it is, a harmless reason, and a risky reason. */
-export const CHANGE_EXPLANATIONS: Record<ChangeKind, string> = {
-  "name servers":
-    "Name servers tell the internet where to find this site; they can change when a project moves DNS providers, or if someone takes control of the domain account.",
-  addresses:
-    "Addresses are the computers that serve this site; they often change during planned hosting moves or scaling, or if traffic is redirected to an unauthorized server.",
-  "stellar.toml":
-    "stellar.toml lists the public accounts and services a project claims to run; it changes when a team updates its configuration, or if someone modifies the file to impersonate the project.",
-};
 
 interface Change {
-  kind: ChangeKind;
+  kind: string;
   level: (typeof LEVELS)[number];
   before: string[];
   after: string[];
@@ -46,7 +35,7 @@ export function read(json: unknown): Result[] {
       changes: list(from.changes ?? [], "changes").map((c) => {
         const change = object(c, "a change");
         return {
-          kind: oneOf(change, "kind", CHANGE_KINDS),
+          kind: text(change, "kind"),
           level: oneOf(change, "level", LEVELS),
           before: list(change.old ?? [], "old").map(String),
           after: list(change.new ?? [], "new").map(String),
@@ -61,6 +50,7 @@ export function pages(results: Result[]): Page[] {
   return [
     { path: "index.html", title: "Did a Stellar website change?", body: index(results) },
     { path: "method.html", title: "What the results mean", body: method() },
+    { path: "join.html", title: "How to join", body: join() },
     ...results.map((r) => ({ path: `project/${r.domain}.html`, title: r.domain, body: project(r) })),
   ];
 }
@@ -98,7 +88,7 @@ ${urgent.length > 0 && html`<h2>Being checked with the project</h2>
 `}${failed.length > 0 && html`<h2>Could not check</h2>
 <p>We could not read these. That is not a change, but it is not good news either.</p>
 <ul>
-${failed.map((c) => html`<li><strong>${c.kind}</strong>: ${c.reason}. ${CHANGE_EXPLANATIONS[c.kind]}</li>
+${failed.map((c) => html`<li><strong>${c.kind}</strong>: ${c.reason}</li>
 `)}</ul>
 `}<h2>Changes since the last visit</h2>
 ${
@@ -111,7 +101,6 @@ ${others.map((c) => html`<li>
 <dt>Before</dt><dd>${values(c.before)}</dd>
 <dt>Now</dt><dd>${values(c.after)}</dd>
 <dt>Why it matters</dt><dd>${c.reason}</dd>
-<dt>What this means</dt><dd>${CHANGE_EXPLANATIONS[c.kind]}</dd>
 </dl>
 </li>
 `)}</ul>`
@@ -135,4 +124,19 @@ function method(): Html {
 <p>Something serious changed, such as the name servers. We contact the project before we publish details, because a false alarm can do real harm.</p>
 <h2>${badge("unsure", "Could not check everything")}</h2>
 <p>The site or a server did not answer, so we do not know.</p>`;
+}
+
+function join(): Html {
+  return html`<p>If your project wants its web address watched, ask in an issue. There is no form.</p>
+<h2>What we read</h2>
+<p>We read only what is public: the name servers, the addresses of the computers behind the site, and the file <code>stellar.toml</code>, which says which accounts belong to the project.</p>
+<h2>What we publish</h2>
+<p>We publish when each address was checked, what changed since the last visit, and when we could not check something.</p>
+<h2>What we keep back</h2>
+<p>When a serious change needs an answer from the project first, we keep the details back until the project has answered. Until then, the page says that something is being checked with the project, and no more.</p>
+<h2>The contact to give</h2>
+<p>Give a contact that is not inside the watched address. A contact should not be inside the watched address, because if that address is taken over or its mail stops working, a warning sent there may never reach you, or may reach the wrong person. Give an address at a different domain that you check.</p>
+<h2>Ask to join</h2>
+<p>Write the address to watch and the contact outside it. An issue is public, so do not write secret addresses in a public issue. Only write what anyone may read.</p>
+<p><a href="${site.tool}/issues/new">Open an issue in the main repository to ask to join</a></p>`;
 }
