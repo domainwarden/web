@@ -38,6 +38,30 @@ test("a domain cannot choose where its page is written", () => {
   assert.throws(() => site([], { domain: "../../etc" }), /not a domain name/);
 });
 
+test("every kind of change gets a calm explanation, and unknown kinds are refused", () => {
+  const project = site([notice]).get("project/example.org.html")!;
+  assert.match(project, /What this means/);
+  assert.match(project, /Addresses are the computers/);
+  const failedPage = site([failed]).get("project/example.org.html")!;
+  assert.match(failedPage, /public accounts and signing keys/);
+  for (const page of [project, failedPage]) {
+    assert.doesNotMatch(page, /hacked|hijacked|is safe/);
+  }
+  assert.throws(
+    () =>
+      site([
+        {
+          kind: "unknown",
+          level: "notice",
+          old: ["a"],
+          new: ["b"],
+          reason: "why",
+        },
+      ]),
+    /not one of/,
+  );
+});
+
 test("the join page is in the menu and explains how to join", () => {
   const pages = site([]);
   const join = pages.get("join.html")!;
