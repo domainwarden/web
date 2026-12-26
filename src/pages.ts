@@ -4,18 +4,17 @@ import { type Page, badge } from "./layout.ts";
 import { site } from "./site.ts";
 
 const LEVELS = ["urgent", "notice", "quiet", "could not check"] as const;
-
 export const CHANGE_KINDS = ["name servers", "addresses", "stellar.toml"] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Plain-language explanation for each kind of change: what it is, a harmless reason, and a risky reason. */
 export const CHANGE_EXPLANATIONS: Record<ChangeKind, string> = {
   "name servers":
-    "Name servers tell the internet where this project's website lives. They change when a project moves its DNS to a new provider, or if someone takes over the DNS account.",
+    "Name servers tell the internet where a website lives. A change can mean the project moved to a new DNS provider, or that someone has taken over where the domain points.",
   addresses:
-    "Addresses are the computers the website actually runs on. They change when a project moves to a new host or adds backup servers, or if the site is redirected to a different server.",
+    "Addresses are the computers that serve the website. A change can mean the project moved to a new host, or that visitors are being sent to a different server.",
   "stellar.toml":
-    "stellar.toml lists the project's public Stellar details, such as its signing keys and accounts. It changes when a project updates those details, or if someone edits it to impersonate the project.",
+    "stellar.toml lists the public accounts and signing keys a project declares on its own domain. A change can mean the project added a new account, or that someone is claiming accounts the project does not control.",
 };
 
 interface Change {
@@ -101,7 +100,7 @@ ${urgent.length > 0 && html`<h2>Being checked with the project</h2>
 `}${failed.length > 0 && html`<h2>Could not check</h2>
 <p>We could not read these. That is not a change, but it is not good news either.</p>
 <ul>
-${failed.map((c) => html`<li><strong>${c.kind}</strong>: ${c.reason}</li>
+${failed.map((c) => html`<li><strong>${c.kind}</strong>: ${c.reason}. ${CHANGE_EXPLANATIONS[c.kind]}</li>
 `)}</ul>
 `}<h2>Changes since the last visit</h2>
 ${
@@ -113,8 +112,8 @@ ${others.map((c) => html`<li>
 <dl>
 <dt>Before</dt><dd>${values(c.before)}</dd>
 <dt>Now</dt><dd>${values(c.after)}</dd>
-<dt>What this means</dt><dd>${CHANGE_EXPLANATIONS[c.kind]}</dd>
-      <dt>Why it matters</dt><dd>${c.reason}</dd>
+<dt>Why it matters</dt><dd>${c.reason}</dd>
+      <dt>What this means</dt><dd>${CHANGE_EXPLANATIONS[c.kind]}</dd>
 </dl>
 </li>
 `)}</ul>`
