@@ -38,14 +38,41 @@ test("a domain cannot choose where its page is written", () => {
   assert.throws(() => site([], { domain: "../../etc" }), /not a domain name/);
 });
 
-test("every known change kind has a calm plain-language explanation", async () => {
-  const { CHANGE_KINDS, CHANGE_EXPLANATIONS, read } = await import("../src/pages.ts");
-  for (const kind of CHANGE_KINDS) {
-    const text = CHANGE_EXPLANATIONS[kind];
-    assert.ok(text && text.length > 20, `missing explanation for ${kind}`);
-    assert.doesNotMatch(text, /\bhacked\b/i);
+test("every kind of change gets a calm explanation, and unknown kinds are refused", () => {
+  const project = site([notice]).get("project/example.org.html")!;
+  assert.match(project, /What this means/);
+  assert.match(project, /Addresses are the computers/);
+  const failedPage = site([failed]).get("project/example.org.html")!;
+  assert.match(failedPage, /public accounts and signing keys/);
+  for (const page of [project, failedPage]) {
+    assert.doesNotMatch(page, /hacked|hijacked|is safe/);
   }
-  assert.throws(() =>
-    read([{ domain: "example.org", checked_at: "2026-12-02T08:00:00Z", first_visit: false, changes: [{ kind: "unknown-kind", level: "notice" }] }]),
+  assert.throws(
+    () =>
+      site([
+        {
+          kind: "unknown",
+          level: "notice",
+          old: ["a"],
+          new: ["b"],
+          reason: "why",
+        },
+      ]),
+    /not one of/,
   );
+});
+
+test("the join page is in the menu and explains how to join", () => {
+  const pages = site([]);
+  const join = pages.get("join.html")!;
+  assert.ok(join, "join.html is built");
+  assert.match(pages.get("index.html")!, /<a href="join\.html">Join<\/a>/);
+  assert.match(join, /We read only what is public/);
+  assert.match(join, /What we publish/);
+  assert.match(join, /What we keep back/);
+  assert.match(join, /A contact should not be inside the watched address, because/);
+  assert.match(join, /may never reach you/);
+  assert.match(join, /do not write secret addresses in a public issue/);
+  assert.match(join, /<a href="https:\/\/github\.com\/domainwarden\/domainwarden\/issues\/new">/);
+  assert.doesNotMatch(join, /<form/);
 });

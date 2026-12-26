@@ -10,5 +10,6 @@ export const site = {
   menu: [
     ["index.html", "Projects"],
     ["method.html", "What the results mean"],
+    ["join.html", "Join"],
   ] as [path: string, text: string][],
 };
