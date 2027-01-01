@@ -47,7 +47,7 @@ npm run build -- --results ../results.json --checked-at "$(date -u +%Y-%m-%dT%H:
 | Project | Current records and a dated list of changes |
 | What the results mean | Each result, and what we cannot see |
 | Explanation (planned) | What the project says about a change |
-| Join (planned) | How a project can add its address and a contact |
+| Join | How a project can ask to be watched, and what contact to give |
 
 ## How it fits together
 
